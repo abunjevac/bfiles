@@ -730,3 +730,18 @@ func TestCursorKeepsRowWhenEntryVanishes(t *testing.T) {
 
 	require.Equal(t, row, h.m.panel().cursor, "cursor stays on the same row")
 }
+
+func TestBackgroundReloadKeepsPendingNavigation(t *testing.T) {
+	t.Parallel()
+
+	dir := fixture(t)
+	h := newHarness(t, dir, dir)
+
+	p := h.m.panel()
+	p.loading = true
+	req := p.reqID
+
+	h.m.reloadFS(p.fs.ID())
+
+	require.Equal(t, req, p.reqID, "the pending request must not be replaced")
+}

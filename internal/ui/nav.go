@@ -45,7 +45,9 @@ func (m *Model) reloadFS(id string) tea.Cmd {
 	var cmds []tea.Cmd
 
 	for i, p := range m.panels {
-		if p.fs != nil && p.fs.ID() == id {
+		// a panel that is loading shows fresh contents once it is done; reloading
+		// now would cancel the pending navigation or connect and lose it
+		if p.fs != nil && p.fs.ID() == id && !p.loading {
 			cmds = append(cmds, m.reload(i))
 		}
 	}

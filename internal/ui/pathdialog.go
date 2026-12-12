@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -287,7 +288,9 @@ func commonPrefix(items []completion) string {
 
 	for _, it := range items[1:] {
 		for !strings.HasPrefix(it.name, common) {
-			common = common[:len(common)-1]
+			// trim whole runes, so the prefix never ends inside a UTF-8 sequence
+			_, size := utf8.DecodeLastRuneInString(common)
+			common = common[:len(common)-size]
 		}
 	}
 

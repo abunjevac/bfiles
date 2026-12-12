@@ -190,6 +190,14 @@ func backendGlyph(f vfs.FS, style string, searching bool) string {
 	return icons.BackendLocal + " "
 }
 
+// minLocationWidth is the narrowest location a header shows next to its badges.
+const minLocationWidth = 8
+
+// clampWidth cuts a rendered line to w cells, for panels too narrow for their columns.
+func clampWidth(s string, w int) string {
+	return ansi.Truncate(s, max(w, 0), "")
+}
+
 func (m *Model) renderHeader(p *Panel, w int, active bool) string {
 	st := m.st.headIdle
 	if active {
@@ -215,7 +223,13 @@ func (m *Model) renderHeader(p *Panel, w int, active bool) string {
 	left := " " + backendGlyph(p.fs, m.cfg.Icons, p.search != nil)
 	locW := w - ansi.StringWidth(left) - ansi.StringWidth(right) - 1
 
-	return st.Render(left + fitLeft(m.locationText(p), locW) + " " + right)
+	// a narrow panel keeps the location and drops the badges
+	if locW < minLocationWidth {
+		right = ""
+		locW = w - ansi.StringWidth(left) - 1
+	}
+
+	return st.Render(clampWidth(left+fitLeft(m.locationText(p), locW)+" "+right, w))
 }
 
 // listedTime shows when a listing was read: the time of day, with the date when it
@@ -322,7 +336,7 @@ func (m *Model) renderPanel(i, w, h int) []string {
 			continue
 		}
 
-		rows = append(rows, m.renderRow(p, p.view[idx], w, idx == p.cursor, active, now))
+		rows = append(rows, clampWidth(m.renderRow(p, p.view[idx], w, idx == p.cursor, active, now), w))
 	}
 
 	if p.filtering {
@@ -360,6 +374,30 @@ func (m *Model) rowPainter(cursor, active bool) painter {
 	return painter{bg: &st}
 }
 
+// minNameWidth is the narrowest name column a row keeps.
+const minNameWidth = 4
+
+// rowColumns returns the size, time and name column widths of a row w cells wide
+// whose icon takes iconW cells.
+func rowColumns(p *Panel, w, iconW int) (int, int, int) {
+	sizeW := 8
+	if p.exactSizes {
+		sizeW = 15
+	}
+
+	timeW := 0
+	if p.showMtime && w >= 56 {
+		timeW = 14
+	}
+
+	// the size column goes before the name gets narrower than minNameWidth
+	if w-2-iconW-sizeW-timeW-1 < minNameWidth {
+		sizeW = 0
+	}
+
+	return sizeW, timeW, max(w-2-iconW-sizeW-timeW-1, minNameWidth)
+}
+
 func (m *Model) renderRow(p *Panel, e vfs.Entry, w int, cursor, active bool, now time.Time) string {
 	glyph, role := icons.For(path.Base(e.Name), e.IsDir, e.IsLink, e.IsExec(), m.cfg.Icons)
 	sel := p.selected[e.Path]
@@ -375,17 +413,7 @@ func (m *Model) renderRow(p *Panel, e vfs.Entry, w int, cursor, active bool, now
 		iconPart = glyph + " "
 	}
 
-	sizeW := 8
-	if p.exactSizes {
-		sizeW = 15
-	}
-
-	timeW := 0
-	if p.showMtime && w >= 56 {
-		timeW = 14
-	}
-
-	nameW := max(w-2-ansi.StringWidth(iconPart)-sizeW-timeW-1, 4)
+	sizeW, timeW, nameW := rowColumns(p, w, ansi.StringWidth(iconPart))
 
 	name := e.Name
 	if e.IsDir && m.cfg.Icons == config.IconsNone && !isParent(e) {
@@ -397,7 +425,10 @@ func (m *Model) renderRow(p *Panel, e vfs.Entry, w int, cursor, active bool, now
 	out.WriteString(pt.paint(m.st.selected, mark))
 	out.WriteString(pt.paint(nameStyle, iconPart+fit(name, nameW)))
 	out.WriteString(pt.paint(m.st.muted, " "))
-	out.WriteString(m.renderSizeCell(p, e, sizeW, pt.paint))
+
+	if sizeW > 0 {
+		out.WriteString(m.renderSizeCell(p, e, sizeW, pt.paint))
+	}
 
 	if timeW > 0 {
 		out.WriteString(pt.paint(m.st.muted, padRight(shortTime(e.ModTime, now), timeW)))
@@ -503,10 +534,16 @@ func (m *Model) renderStatus() string {
 		help = st.statusKey.Render(" "+keymap.DisplaySequence(keys[0])) + st.status.Render(" help ")
 	}
 
-	fixed := ansi.StringWidth(left) + ansi.StringWidth(right) + ansi.StringWidth(count) + ansi.StringWidth(help)
-	infoW := max(m.width-fixed, 0)
+	fixed := ansi.StringWidth(left) + ansi.StringWidth(right) + ansi.StringWidth(count)
 
-	return left + st.status.Render(fit(m.statusInfo(p), infoW)) + help + count + right
+	// the help hint is the first segment a narrow terminal drops
+	if fixed+ansi.StringWidth(help) > m.width {
+		help = ""
+	}
+
+	infoW := max(m.width-fixed-ansi.StringWidth(help), 0)
+
+	return clampWidth(left+st.status.Render(fit(m.statusInfo(p), infoW))+help+count+right, m.width)
 }
 
 func (m *Model) modeLabel() string {

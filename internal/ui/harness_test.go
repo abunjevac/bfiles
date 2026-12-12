@@ -29,6 +29,13 @@ type harness struct {
 func newHarness(t *testing.T, left, right string) *harness {
 	t.Helper()
 
+	return newHarnessSpecs(t, location.Spec{Kind: location.Local, Path: left}, location.Spec{Kind: location.Local, Path: right})
+}
+
+// newHarnessSpecs starts the panels at parsed command-line locations.
+func newHarnessSpecs(t *testing.T, left, right location.Spec) *harness {
+	t.Helper()
+
 	bundle, err := config.Load(t.TempDir())
 	require.NoError(t, err)
 
@@ -46,7 +53,7 @@ func newHarness(t *testing.T, left, right string) *harness {
 
 	t.Cleanup(box.close)
 
-	h.m.initial = [2]location.Spec{{Kind: location.Local, Path: left}, {Kind: location.Local, Path: right}}
+	h.m.initial = [2]location.Spec{left, right}
 
 	t.Cleanup(h.m.shutdown)
 

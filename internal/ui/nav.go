@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -366,6 +367,14 @@ func (m *Model) applyOpened(msg openedFSMsg) tea.Cmd {
 	p.loading = false
 
 	if msg.err != nil {
+		if p.fs == nil {
+			// a startup location failed and the panel has nothing to show: fall back
+			// to the local home dir, so the panel does not ignore every key
+			home, _ := os.UserHomeDir()
+
+			return tea.Batch(m.errorToast(msg.err), m.navigate(i, m.local, cmp.Or(home, "/"), "", false))
+		}
+
 		return m.errorToast(msg.err)
 	}
 

@@ -166,6 +166,11 @@ func dirPreview(ctx context.Context, req Request) Result {
 }
 
 func archivePreview(ctx context.Context, req Request) Result {
+	// a remote archive is downloaded whole before it can be listed
+	if _, local := localPath(req); !local && req.Entry.Size > maxRemoteCopy {
+		return Result{Kind: KindInfo, Title: "archive too large to preview remotely"}
+	}
+
 	a, err := archive.Open(ctx, req.FS, req.Entry.Path)
 	if err != nil {
 		return errorResult(err)

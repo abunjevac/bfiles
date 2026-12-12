@@ -5,9 +5,11 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -178,4 +180,34 @@ func stripANSI(s string) string {
 	}
 
 	return sb.String()
+}
+
+// remoteFS hides the local paths of a local filesystem and counts opened files.
+type remoteFS struct {
+	*local.FS
+
+	opened atomic.Int32
+}
+
+func (r *remoteFS) LocalPath(string) (string, bool) { return "", false }
+
+func (r *remoteFS) Open(ctx context.Context, p string) (io.ReadCloser, error) {
+	r.opened.Add(1)
+
+	return r.FS.Open(ctx, p)
+}
+
+func TestLargeRemoteArchiveNotDownloaded(t *testing.T) {
+	t.Parallel()
+
+	p := filepath.Join(t.TempDir(), "big.zip")
+	require.NoError(t, os.WriteFile(p, []byte("PK"), 0o600))
+
+	fsys := &remoteFS{FS: local.New()}
+	got := preview.Render(context.Background(), preview.Request{
+		FS: fsys, Entry: vfs.Entry{Name: "big.zip", Path: p, Size: 1 << 30}, Width: 40, Height: 10,
+	})
+
+	require.Equal(t, preview.KindInfo, got.Kind)
+	require.Zero(t, fsys.opened.Load(), "the archive must not be fetched")
 }

@@ -97,11 +97,18 @@ func matchRule(req Request) ([]string, bool) {
 }
 
 // localCopy returns a local path for the entry, downloading non-local files.
-func localCopy(ctx context.Context, req Request) (string, func(), error) {
+// localPath returns the entry's path on the local disk, if it has one.
+func localPath(req Request) (string, bool) {
 	if l, ok := req.FS.(vfs.Localizer); ok {
-		if p, ok := l.LocalPath(req.Entry.Path); ok {
-			return p, func() {}, nil
-		}
+		return l.LocalPath(req.Entry.Path)
+	}
+
+	return "", false
+}
+
+func localCopy(ctx context.Context, req Request) (string, func(), error) {
+	if p, ok := localPath(req); ok {
+		return p, func() {}, nil
 	}
 
 	if req.Entry.Size > maxRemoteCopy {

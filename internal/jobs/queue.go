@@ -381,15 +381,23 @@ func (q *Queue) run(ctx context.Context, j *job) {
 
 	j.mu.Lock()
 
+	canceled := j.canceled || errors.Is(err, context.Canceled)
+
 	switch {
-	case j.canceled || errors.Is(err, context.Canceled):
+	case commitErr != nil:
+		// a failed commit must be reported even after a cancel: moved sources are
+		// already gone while the archive does not hold them
+		if err != nil && !canceled {
+			commitErr = errors.Join(err, commitErr)
+		}
+
+		j.state = Failed
+		j.err = commitErr
+	case canceled:
 		j.state = Canceled
 	case err != nil:
 		j.state = Failed
 		j.err = err
-	case commitErr != nil:
-		j.state = Failed
-		j.err = commitErr
 	case j.err != nil:
 		j.state = Failed
 	default:

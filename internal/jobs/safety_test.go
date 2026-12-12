@@ -263,3 +263,41 @@ func TestAfterRunsForJobsThatNeverStart(t *testing.T) {
 	require.Equal(t, int32(1), canceled.Load())
 	require.Equal(t, int32(1), closed.Load())
 }
+
+// failCommitFS is a buffering filesystem whose commit always fails.
+type failCommitFS struct {
+	*local.FS
+}
+
+var errCommit = errors.New("commit failed")
+
+func (failCommitFS) ID() string                     { return "fail-commit" }
+func (failCommitFS) Dirty() bool                    { return true }
+func (failCommitFS) Commit(_ context.Context) error { return errCommit }
+
+func TestCommitErrorReportedAfterCancel(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "big.bin"), make([]byte, 4<<20), 0o600))
+
+	rec := newRecorder()
+	q := jobs.NewQueue(context.Background(), 1, rec.notify)
+
+	defer q.Close()
+
+	src := &slowFS{FS: local.New(), started: make(chan struct{})}
+
+	id := q.Add(jobs.Spec{
+		Op: jobs.OpCopy, Src: src, Paths: []string{filepath.Join(dir, "big.bin")},
+		Dst: failCommitFS{local.New()}, DstDir: filepath.Join(dir, "out"),
+	})
+
+	<-src.started
+	q.Cancel(id)
+
+	got := rec.waitFinished(t, 1)
+	require.Equal(t, jobs.Failed, got[0].State)
+	require.ErrorIs(t, got[0].Err, errCommit)
+}

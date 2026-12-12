@@ -6,3 +6,8 @@ import "github.com/mholt/archives"
 func SetWriter(a *FS, w archives.ArchiverAsync) {
 	a.writer = w
 }
+
+// TmpDir returns the directory holding the overlay files.
+func TmpDir(a *FS) string {
+	return a.tmpDir
+}

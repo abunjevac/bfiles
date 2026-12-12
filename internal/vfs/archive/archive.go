@@ -477,13 +477,18 @@ func (a *FS) Create(_ context.Context, p string, perm fs.FileMode) (io.WriteClos
 		return nil, err
 	}
 
-	if existing, ok := parent.children[base]; ok && existing.isDir {
+	existing, replaced := parent.children[base]
+	if replaced && existing.isDir {
 		return nil, fmt.Errorf("%s: is a directory", p)
 	}
 
 	f, err := os.CreateTemp(a.tmpDir, "overlay-*")
 	if err != nil {
 		return nil, err
+	}
+
+	if replaced {
+		dropOverlay(existing)
 	}
 
 	n := &node{name: base, mode: perm.Perm(), mtime: time.Now(), overlay: f.Name()}
@@ -573,15 +578,20 @@ func (a *FS) Remove(_ context.Context, p string) error {
 		return fmt.Errorf("%s: directory not empty", p)
 	}
 
-	if n.overlay != "" {
-		_ = os.Remove(n.overlay)
-	}
-
+	dropOverlay(n)
 	delete(parent.children, base)
 
 	a.dirty = true
 
 	return nil
+}
+
+// dropOverlay deletes the overlay file of a node leaving the tree, so replaced and
+// removed files do not pile up in the temporary directory until Close.
+func dropOverlay(n *node) {
+	if n.overlay != "" {
+		_ = os.Remove(n.overlay)
+	}
 }
 
 // Rename implements vfs.FS.
@@ -612,8 +622,14 @@ func (a *FS) Rename(_ context.Context, from, to string) error {
 		return err
 	}
 
-	if existing, ok := toParent.children[toBase]; ok && existing.isDir && len(existing.children) > 0 {
+	existing, replaced := toParent.children[toBase]
+	if replaced && existing.isDir && len(existing.children) > 0 {
 		return fmt.Errorf("%s: directory not empty", to)
+	}
+
+	// IsWithin above rules out to == from, so existing is never n
+	if replaced {
+		dropOverlay(existing)
 	}
 
 	delete(fromParent.children, fromBase)

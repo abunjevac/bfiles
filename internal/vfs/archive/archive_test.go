@@ -297,3 +297,53 @@ func TestCommitReportsWriterError(t *testing.T) {
 
 	require.ErrorIs(t, a.Commit(ctx), errWriter)
 }
+
+func writeMember(t *testing.T, a *archive.FS, p, content string) {
+	t.Helper()
+
+	w, err := a.Create(context.Background(), p, 0o644)
+	require.NoError(t, err)
+
+	_, err = io.WriteString(w, content)
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+}
+
+func overlayCount(t *testing.T, a *archive.FS) int {
+	t.Helper()
+
+	matches, err := filepath.Glob(filepath.Join(archive.TmpDir(a), "overlay-*"))
+	require.NoError(t, err)
+
+	return len(matches)
+}
+
+func TestReplacedOverlaysRemoved(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	zip := filepath.Join(t.TempDir(), "t.zip")
+
+	makeArchive(t, zip)
+
+	a, err := archive.Open(ctx, local.New(), zip)
+	require.NoError(t, err)
+
+	t.Cleanup(func() { _ = a.Close() })
+
+	writeMember(t, a, "/new.txt", "one")
+	writeMember(t, a, "/new.txt", "two")
+	require.Equal(t, 1, overlayCount(t, a), "create over an overlay")
+
+	writeMember(t, a, "/other.txt", "three")
+	require.NoError(t, a.Rename(ctx, "/other.txt", "/new.txt"))
+	require.Equal(t, 1, overlayCount(t, a), "rename over an overlay")
+
+	r, err := a.Open(ctx, "/new.txt")
+	require.NoError(t, err)
+
+	got, err := io.ReadAll(r)
+	require.NoError(t, err)
+	require.NoError(t, r.Close())
+	require.Equal(t, "three", string(got))
+}

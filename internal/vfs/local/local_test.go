@@ -246,3 +246,21 @@ func TestDetails(t *testing.T) {
 	require.Equal(t, uint64(1), d.Links)
 	require.False(t, d.Change.IsZero())
 }
+
+func TestCreateRefusesSymlink(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	victim := filepath.Join(dir, "victim")
+	link := filepath.Join(dir, ".f.bfiles-part")
+
+	require.NoError(t, os.WriteFile(victim, []byte("keep"), 0o600))
+	require.NoError(t, os.Symlink(victim, link))
+
+	_, err := local.New().Create(context.Background(), link, 0o600)
+	require.Error(t, err)
+
+	got, err := os.ReadFile(victim)
+	require.NoError(t, err)
+	require.Equal(t, "keep", string(got), "the link target must not be truncated")
+}

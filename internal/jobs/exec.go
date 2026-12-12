@@ -374,9 +374,9 @@ func placeLink(ctx context.Context, j *job, target, dst string, replace bool) bo
 	return true
 }
 
-// partName is the temporary name dst is written under.
+// partName is a new, unpredictable temporary name dst is written under.
 func partName(dst string) string {
-	return path.Join(path.Dir(dst), "."+path.Base(dst)+partSuffix)
+	return vfs.TempName(dst, partSuffix)
 }
 
 func (q *Queue) copyFile(ctx context.Context, j *job, se vfs.Entry, dst string) (bool, error) {

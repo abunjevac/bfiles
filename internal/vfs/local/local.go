@@ -155,9 +155,10 @@ func (*FS) Open(_ context.Context, p string) (io.ReadCloser, error) {
 	return os.Open(p)
 }
 
-// Create implements vfs.FS; an existing file is truncated.
+// Create implements vfs.FS; an existing file is truncated. A symlink at p is refused,
+// so a link planted at a temporary name cannot redirect the write.
 func (*FS) Create(_ context.Context, p string, perm fs.FileMode) (io.WriteCloser, error) {
-	return os.OpenFile(p, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, perm.Perm())
+	return os.OpenFile(p, os.O_CREATE|os.O_TRUNC|os.O_WRONLY|syscall.O_NOFOLLOW, perm.Perm())
 }
 
 // MkdirAll implements vfs.FS.

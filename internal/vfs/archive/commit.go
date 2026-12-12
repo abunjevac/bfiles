@@ -7,7 +7,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path"
 	"time"
 
 	"github.com/mholt/archives"
@@ -37,7 +36,7 @@ func (a *FS) Commit(ctx context.Context) error {
 		return fmt.Errorf("archive-commit: %w", err)
 	}
 
-	tmpPath := path.Join(path.Dir(a.outerPath), "."+path.Base(a.outerPath)+".bfiles-tmp")
+	tmpPath := vfs.TempName(a.outerPath, ".bfiles-tmp")
 
 	newSrc, err := a.writeTemp(ctx, tmpPath)
 	if err != nil {

@@ -328,6 +328,20 @@ func searchDone(p *Panel) bool {
 	return p.search != nil && !p.search.running
 }
 
+func TestMkdirRefusesParentSegments(t *testing.T) {
+	t.Parallel()
+
+	dir := fixture(t)
+	h := newHarness(t, filepath.Join(dir, "zeta"), dir)
+
+	h.keys("f7")
+	h.typeText("../escaped")
+	h.keys("enter")
+	h.waitFor(func() bool { return len(h.m.toasts) > 0 }, "error toast")
+
+	require.NoDirExists(t, filepath.Join(dir, "escaped"))
+}
+
 func TestQuitFromDialog(t *testing.T) {
 	t.Parallel()
 

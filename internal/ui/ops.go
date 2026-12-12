@@ -397,8 +397,11 @@ func (m *Model) mkdirDialog() tea.Cmd {
 		onSubmit: func(m *Model, v string) tea.Cmd {
 			v = strings.Trim(strings.TrimSpace(v), "/")
 
-			if err := validName(v); err != nil {
-				return m.errorToast(err)
+			// every segment must be a name, so the directory stays inside srcDir
+			for seg := range strings.SplitSeq(v, "/") {
+				if err := validName(seg); err != nil {
+					return m.errorToast(err)
+				}
 			}
 
 			target := path.Join(srcDir, v)

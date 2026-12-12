@@ -360,10 +360,12 @@ func (a *FS) Stat(_ context.Context, p string) (vfs.Entry, error) {
 // goroutine through a pipe; closing the reader stops it.
 func (a *FS) Open(ctx context.Context, p string) (io.ReadCloser, error) {
 	a.mu.RLock()
-	n, ok := a.root.lookup(p)
-	src, format := a.src, a.format
-	a.mu.RUnlock()
+	defer a.mu.RUnlock()
 
+	n, ok := a.root.lookup(p)
+
+	// files are opened under the lock: a commit may replace the source archive or
+	// drop the overlay right after, and an open file survives both
 	switch {
 	case !ok:
 		return nil, fs.ErrNotExist
@@ -375,19 +377,22 @@ func (a *FS) Open(ctx context.Context, p string) (io.ReadCloser, error) {
 		return io.NopCloser(strings.NewReader(n.link)), nil
 	}
 
-	return extractOne(ctx, src, format, n.orig, n.occ)
-}
-
-// extractOne streams the occ-th member named name (counting from 0).
-func extractOne(ctx context.Context, src string, format archives.Format, name string, occ int) (io.ReadCloser, error) {
-	ex, ok := format.(archives.Extractor)
-	if !ok {
-		return nil, fmt.Errorf("archive cannot be read")
-	}
-
-	f, err := os.Open(src)
+	f, err := os.Open(a.src)
 	if err != nil {
 		return nil, err
+	}
+
+	return extractOne(ctx, f, a.format, n.orig, n.occ)
+}
+
+// extractOne streams the occ-th member named name (counting from 0) from the open
+// source archive f, which it closes.
+func extractOne(ctx context.Context, f *os.File, format archives.Format, name string, occ int) (io.ReadCloser, error) {
+	ex, ok := format.(archives.Extractor)
+	if !ok {
+		_ = f.Close()
+
+		return nil, fmt.Errorf("archive cannot be read")
 	}
 
 	pr, pw := io.Pipe()

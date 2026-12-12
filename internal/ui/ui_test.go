@@ -426,14 +426,46 @@ func TestChmodRecursive(t *testing.T) {
 	require.True(t, ok)
 	require.True(t, d.hasDirs)
 
-	d.mode = 0o750
+	before, err := os.Stat(filepath.Join(dir, "zeta", "deep", "file.log"))
+	require.NoError(t, err)
+
+	// clear group write and others' bits, like the grid would
+	d.mode = d.initial &^ 0o027
 
 	h.keys("down", "down", "down", "down", "space", "enter")
 	h.waitFor(func() bool {
 		fi, err := os.Stat(filepath.Join(dir, "zeta", "deep", "file.log"))
 
-		return err == nil && fi.Mode().Perm() == 0o750
-	}, "recursive mode")
+		return err == nil && fi.Mode().Perm() == before.Mode().Perm()&^0o027
+	}, "toggled bits applied below, other bits kept")
+}
+
+func TestChmodTogglesBitsOnEachTarget(t *testing.T) {
+	t.Parallel()
+
+	dir := fixture(t)
+	h := newHarness(t, dir, dir)
+
+	alpha, beta := filepath.Join(dir, "alpha.txt"), filepath.Join(dir, "beta.go")
+
+	require.NoError(t, os.Chmod(alpha, 0o644))
+	require.NoError(t, os.Chmod(beta, 0o600))
+	h.keys("ctrl+r")
+
+	p := h.m.panel()
+	p.selectName("alpha.txt")
+	h.keys("insert")
+	p.selectName("beta.go")
+	h.keys("insert")
+
+	// owner exec on
+	h.keys("space", "p", "right", "right", "space", "enter")
+	h.waitFor(func() bool {
+		a, errA := os.Stat(alpha)
+		b, errB := os.Stat(beta)
+
+		return errA == nil && errB == nil && a.Mode().Perm() == 0o744 && b.Mode().Perm() == 0o700
+	}, "0744 and 0700")
 }
 
 func TestHoldOnFailure(t *testing.T) {

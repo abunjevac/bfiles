@@ -33,12 +33,37 @@ const specialBits = fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky
 // chmodDialog edits permission bits as a grid of checkboxes or as typed octal digits.
 type chmodDialog struct {
 	targets   []vfs.Entry
+	initial   fs.FileMode // mode shown when the dialog opened
 	mode      fs.FileMode // permission and special bits only
+	full      bool        // an octal mode was typed: set it as a whole on every entry
 	row, col  int         // the row after the grid is the recursive checkbox
 	hasDirs   bool
 	recursive bool
 	typed     string // octal digits being typed; empty when not typing
-	onApply   func(m *Model, mode fs.FileMode, recursive bool) tea.Cmd
+	onApply   func(m *Model, change modeChange, recursive bool) tea.Cmd
+}
+
+// modeChange is what the dialog applies to each entry: a whole mode, or the bits
+// toggled in the grid, so entries keep their other bits.
+type modeChange struct {
+	set, clear fs.FileMode
+	full       bool
+}
+
+func (c modeChange) apply(old fs.FileMode) fs.FileMode {
+	if c.full {
+		return c.set
+	}
+
+	return old&(fs.ModePerm|specialBits)&^c.clear | c.set
+}
+
+func (d *chmodDialog) change() modeChange {
+	if d.full {
+		return modeChange{set: d.mode, full: true}
+	}
+
+	return modeChange{set: d.mode &^ d.initial, clear: d.initial &^ d.mode}
 }
 
 func (m *Model) chmodDialog() tea.Cmd {
@@ -49,7 +74,8 @@ func (m *Model) chmodDialog() tea.Cmd {
 		return nil
 	}
 
-	d := &chmodDialog{targets: targets, mode: targets[0].Mode & (fs.ModePerm | specialBits)}
+	mode := targets[0].Mode & (fs.ModePerm | specialBits)
+	d := &chmodDialog{targets: targets, initial: mode, mode: mode}
 
 	for _, e := range targets {
 		d.hasDirs = d.hasDirs || (e.IsDir && !e.IsLink)
@@ -57,9 +83,9 @@ func (m *Model) chmodDialog() tea.Cmd {
 
 	f := p.fs
 
-	d.onApply = func(m *Model, mode fs.FileMode, recursive bool) tea.Cmd {
+	d.onApply = func(m *Model, change modeChange, recursive bool) tea.Cmd {
 		return m.quickOp(f, "", func(ctx context.Context) error {
-			return chmodAll(ctx, f, targets, mode, recursive)
+			return chmodAll(ctx, f, targets, change, recursive)
 		})
 	}
 
@@ -105,10 +131,10 @@ func fromOctal(o uint32) fs.FileMode {
 	return mode
 }
 
-// chmodAll sets mode (permission and special bits) on every target and, if recursive,
-// on everything below directory targets. Symlinks are skipped: changing them would
-// change their target.
-func chmodAll(ctx context.Context, f vfs.FS, targets []vfs.Entry, mode fs.FileMode, recursive bool) error {
+// chmodAll applies change (permission and special bits) to every target and, if
+// recursive, to everything below directory targets. Symlinks are skipped: changing
+// them would change their target.
+func chmodAll(ctx context.Context, f vfs.FS, targets []vfs.Entry, change modeChange, recursive bool) error {
 	var errs []error
 
 	apply := func(e vfs.Entry) {
@@ -116,7 +142,7 @@ func chmodAll(ctx context.Context, f vfs.FS, targets []vfs.Entry, mode fs.FileMo
 			return
 		}
 
-		if err := f.Chmod(ctx, e.Path, mode); err != nil {
+		if err := f.Chmod(ctx, e.Path, change.apply(e.Mode)); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -181,7 +207,7 @@ func (d *chmodDialog) update(m *Model, msg tea.Msg) (bool, tea.Cmd) {
 	case isCancel(key):
 		return true, nil
 	case key == keyEnter:
-		return true, d.onApply(m, d.mode, d.recursive)
+		return true, d.onApply(m, d.change(), d.recursive)
 	case key == keySpace || key == "x":
 		d.typed = ""
 		d.toggle()
@@ -235,6 +261,8 @@ func (d *chmodDialog) typeDigit(c byte) {
 	if err != nil {
 		return
 	}
+
+	d.full = true
 
 	if len(d.typed) == 3 {
 		d.mode = d.mode&specialBits | fromOctal(uint32(o))

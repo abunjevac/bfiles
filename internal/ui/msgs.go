@@ -123,6 +123,7 @@ type editReadyMsg struct {
 	local  string
 	tmpDir string
 	sum    string
+	remote vfs.Entry // the file as it was when the copy was made
 	err    error
 	held   []vfs.FS
 }
@@ -130,6 +131,13 @@ type editReadyMsg struct {
 // editDoneMsg reports that the editor exited.
 type editDoneMsg struct {
 	ready editReadyMsg
+	err   error
+}
+
+// editCheckedMsg reports the remote file's state before a changed copy is saved.
+type editCheckedMsg struct {
+	ready editReadyMsg
+	now   vfs.Entry
 	err   error
 }
 

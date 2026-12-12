@@ -93,6 +93,8 @@ func (msg editReadyMsg) apply(m *Model) tea.Cmd { return m.startEditor(msg) }
 
 func (msg editDoneMsg) apply(m *Model) tea.Cmd { return m.finishEdit(msg) }
 
+func (msg editCheckedMsg) apply(m *Model) tea.Cmd { return m.saveEdit(msg) }
+
 func (msg downloadedMsg) apply(m *Model) tea.Cmd { return m.applyDownloaded(msg) }
 
 func (queueAutoCloseMsg) effect(m *Model) {

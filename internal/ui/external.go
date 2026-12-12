@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -151,9 +153,15 @@ func (m *Model) edit() tea.Cmd {
 	ctx := m.ctx
 
 	return func() tea.Msg {
+		// stat first: a change made while downloading then still counts as a change
+		remote, err := f.Stat(ctx, e.Path)
+		if err != nil {
+			return editReadyMsg{panel: id, fs: f, path: e.Path, err: err, held: held}
+		}
+
 		dir, file, err := download(ctx, f, e.Path)
 
-		msg := editReadyMsg{panel: id, fs: f, path: e.Path, local: file, tmpDir: dir, err: err, held: held}
+		msg := editReadyMsg{panel: id, fs: f, path: e.Path, local: file, tmpDir: dir, remote: remote, err: err, held: held}
 
 		if err == nil {
 			msg.sum, msg.err = fileSum(file)
@@ -237,10 +245,66 @@ func (m *Model) finishEdit(msg editDoneMsg) tea.Cmd {
 		return tea.Batch(cmds...)
 	}
 
+	f, ctx := r.fs, m.ctx
+
+	// look at the remote file again before overwriting it
+	cmds = append(cmds, func() tea.Msg {
+		now, err := f.Stat(ctx, r.path)
+
+		return editCheckedMsg{ready: r, now: now, err: err}
+	})
+
+	return tea.Batch(cmds...)
+}
+
+// saveEdit uploads the changed copy, asking first when the remote file changed
+// since the copy was made.
+func (m *Model) saveEdit(msg editCheckedMsg) tea.Cmd {
+	r := msg.ready
+
+	var why string
+
+	switch {
+	case errors.Is(msg.err, fs.ErrNotExist):
+		why = "was removed on the server since you opened it."
+	case msg.err != nil:
+		why = "could not be checked: " + msg.err.Error()
+	case msg.now.Size != r.remote.Size || !msg.now.ModTime.Equal(r.remote.ModTime):
+		why = "changed on the server since you opened it."
+	default:
+		return m.uploadEdit(r)
+	}
+
+	m.push(&confirmDialog{
+		opened:  timeNow(),
+		title:   "Save " + path.Base(r.path),
+		lines:   []string{r.path + " " + why},
+		buttons: []string{"Overwrite", "Keep my copy"},
+		sel:     1,
+		cancel:  1,
+		danger:  true,
+		onChoice: func(m *Model, choice int, _ bool) tea.Cmd {
+			if choice == 0 {
+				return m.uploadEdit(r)
+			}
+
+			for _, f := range r.held {
+				m.release(f)
+			}
+
+			return m.toast("edited copy not uploaded, kept in "+r.tmpDir, levelWarn)
+		},
+	})
+
+	return nil
+}
+
+// uploadEdit queues the upload of an edited copy over the original file.
+func (m *Model) uploadEdit(r editReadyMsg) tea.Cmd {
 	tmp := r.tmpDir
 
 	// the editor's held reference moves to the upload job
-	cmds = append(cmds, m.applyEnqueue(enqueueMsg{
+	return m.applyEnqueue(enqueueMsg{
 		spec: jobs.Spec{
 			Op: jobs.OpCopy, Src: local.New(), Paths: []string{r.local},
 			Dst: r.fs, DstDir: path.Dir(r.path), Rename: path.Base(r.path), Overwrite: true,
@@ -248,9 +312,7 @@ func (m *Model) finishEdit(msg editDoneMsg) tea.Cmd {
 			After: func() { _ = os.RemoveAll(tmp) },
 		},
 		held: r.held,
-	}))
-
-	return tea.Batch(cmds...)
+	})
 }
 
 // localDirOf finds a local directory for launching programs from a panel: the panel

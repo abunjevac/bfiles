@@ -279,6 +279,10 @@ func (v *viewer) find(dir int, fromTop bool) {
 		start = v.offset - 1
 	}
 
+	if start < 0 && dir < 0 {
+		start = 0 // so the first step backwards lands on the last line
+	}
+
 	n := len(v.plain)
 
 	for step := 1; step <= n; step++ {

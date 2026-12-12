@@ -194,13 +194,23 @@ func (d *chmodDialog) update(m *Model, msg tea.Msg) (bool, tea.Cmd) {
 
 // typingKey handles octal digits and the keys that edit or abandon them.
 func (d *chmodDialog) typingKey(key string) bool {
-	switch {
-	case len(key) == 1 && key[0] >= '0' && key[0] <= '7':
+	if len(key) == 1 && key[0] >= '0' && key[0] <= '7' {
 		d.typeDigit(key[0])
-	case d.typed != "" && isCancel(key):
+
+		return true
+	}
+
+	if d.typed == "" {
+		return false
+	}
+
+	switch {
+	case isCancel(key):
 		d.typed = ""
-	case d.typed != "" && key == keyBackspace:
+	case key == keyBackspace:
 		d.typed = d.typed[:len(d.typed)-1]
+	case key == keyEnter && len(d.typed) < 3:
+		// a partial octal mode would apply the old bits, not the digits shown
 	default:
 		return false
 	}

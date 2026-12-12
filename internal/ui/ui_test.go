@@ -501,6 +501,24 @@ func TestChmodOctalEntry(t *testing.T) {
 	}, "sticky 1755")
 }
 
+func TestChmodPartialOctalNotApplied(t *testing.T) {
+	t.Parallel()
+
+	dir := fixture(t)
+	h := newHarness(t, dir, dir)
+
+	h.m.panel().selectName("zeta")
+	h.keys("space", "p", "7", "enter")
+	require.IsType(t, &chmodDialog{}, h.m.top(), "enter waits for a full mode")
+
+	h.keys("0", "0", "enter")
+	h.waitFor(func() bool {
+		fi, err := os.Stat(filepath.Join(dir, "zeta"))
+
+		return err == nil && fi.Mode().Perm() == 0o700
+	}, "mode 0700")
+}
+
 func TestQuickViewOfDirectoryRenders(t *testing.T) {
 	t.Parallel()
 

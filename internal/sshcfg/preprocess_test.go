@@ -76,6 +76,19 @@ func TestNestedIncludeKeepsHostBlock(t *testing.T) {
 	require.NotEqual(t, "scoped", cfg.Resolve("", "other", 0).User, "settings after a nested Include stay in the Host block")
 }
 
+func TestIncludeGlobSkipsDirectories(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "conf.d", "sub"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "conf.d", "a"), []byte("Host alpha\n"), 0o600))
+
+	cfg := loadText(t, dir, "Include conf.d/*\n")
+
+	require.Equal(t, []string{"alpha"}, cfg.Aliases())
+}
+
 func TestIncludeLoopFails(t *testing.T) {
 	t.Parallel()
 

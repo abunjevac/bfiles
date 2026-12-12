@@ -96,6 +96,11 @@ func (p *preprocessor) include(path, rest string, depth int, current string) err
 		}
 
 		for _, m := range matches {
+			// OpenSSH skips directories a glob matches
+			if fi, err := os.Stat(m); err == nil && fi.IsDir() {
+				continue
+			}
+
 			data, err := os.ReadFile(m)
 			if err != nil {
 				return fmt.Errorf("include %s: %w", m, err)

@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/abunjevac/bfiles/internal/config"
+	"github.com/abunjevac/bfiles/internal/icons"
 	"github.com/abunjevac/bfiles/internal/location"
 	"github.com/abunjevac/bfiles/internal/sshcfg"
 	"github.com/abunjevac/bfiles/internal/vfs"
@@ -239,7 +240,7 @@ func (m *Model) enter() tea.Cmd {
 		return m.navigate(m.active, p.fs, e.Path, "", true)
 	}
 
-	if isArchiveName(e.Name) {
+	if icons.IsArchive(e.Name) {
 		return m.openArchiveCmd(m.active, p.fs, e.Path, "")
 	}
 

@@ -221,15 +221,20 @@ var archiveSuffixes = []string{
 
 // IsArchive reports whether name looks like an archive bfiles can open as a folder.
 func IsArchive(name string) bool {
+	return ArchiveStem(name) != name
+}
+
+// ArchiveStem strips a known archive suffix from name, or returns it unchanged.
+func ArchiveStem(name string) string {
 	lower := strings.ToLower(name)
 
 	for _, s := range archiveSuffixes {
 		if strings.HasSuffix(lower, s) {
-			return true
+			return name[:len(name)-len(s)]
 		}
 	}
 
-	return false
+	return name
 }
 
 // IsImage reports whether name has a common raster image extension.

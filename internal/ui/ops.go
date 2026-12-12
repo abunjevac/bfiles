@@ -11,6 +11,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/abunjevac/bfiles/internal/icons"
 	"github.com/abunjevac/bfiles/internal/jobs"
 	"github.com/abunjevac/bfiles/internal/vfs"
 	"github.com/abunjevac/bfiles/internal/vfs/archive"
@@ -488,23 +489,6 @@ func describePaths(ps []string) string {
 	return fmt.Sprintf("%d paths", len(ps))
 }
 
-// archiveStem strips a known archive suffix from a file name.
-func archiveStem(name string) string {
-	lower := strings.ToLower(name)
-
-	for _, s := range []string{".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tgz", ".tbz2", ".txz", ".tzst", ".tar", ".zip", ".jar", ".7z", ".rar"} {
-		if strings.HasSuffix(lower, s) {
-			return name[:len(name)-len(s)]
-		}
-	}
-
-	return name
-}
-
-func isArchiveName(name string) bool {
-	return archiveStem(name) != name
-}
-
 func (m *Model) packDialog() tea.Cmd {
 	p := m.panel()
 
@@ -583,14 +567,14 @@ func (m *Model) extractDialog() tea.Cmd {
 	}
 
 	e, ok := p.current()
-	if !ok || isParent(e) || !isArchiveName(e.Name) || dstFS == nil {
+	if !ok || isParent(e) || !icons.IsArchive(e.Name) || dstFS == nil {
 		return m.toast("place the cursor on an archive to extract it", levelWarn)
 	}
 
 	m.push(&inputDialog{
 		title: "Extract " + path.Base(e.Name),
 		label: "into directory on " + fsName(dstFS),
-		input: newInput(withSlash(panelDir(o)) + archiveStem(path.Base(e.Name)) + "/"),
+		input: newInput(withSlash(panelDir(o)) + icons.ArchiveStem(path.Base(e.Name)) + "/"),
 		width: 72,
 		onSubmit: func(m *Model, v string) tea.Cmd {
 			v = strings.TrimSpace(v)

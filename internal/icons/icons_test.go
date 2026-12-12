@@ -56,4 +56,6 @@ func TestIsArchive(t *testing.T) {
 	require.True(t, icons.IsArchive("x.7z"))
 	require.False(t, icons.IsArchive("a.gz"))
 	require.False(t, icons.IsArchive("notes.txt"))
+	require.Equal(t, "logs", icons.ArchiveStem("logs.TAR.LZ4"))
+	require.Equal(t, "src", icons.ArchiveStem("src.tbz"))
 }

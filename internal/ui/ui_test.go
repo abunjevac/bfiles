@@ -533,18 +533,18 @@ func TestChmodOctalEntry(t *testing.T) {
 
 	h.m.panel().selectName("zeta")
 	h.keys("space", "p")
-	h.keys("1", "7", "5", "5")
+	h.keys("6", "4", "4", "0")
 
 	d, ok := h.m.top().(*chmodDialog)
 	require.True(t, ok)
-	require.Equal(t, fs.ModeSticky|0o755, d.mode, "4 digits set the sticky bit too")
+	require.Equal(t, fs.FileMode(0o440), d.mode, "the last 3 digits count, no special bits")
 
-	h.keys("enter")
+	h.keys("7", "0", "1", "enter")
 	h.waitFor(func() bool {
 		fi, err := os.Stat(filepath.Join(dir, "zeta"))
 
-		return err == nil && fi.Mode()&(fs.ModePerm|fs.ModeSticky) == fs.ModeSticky|0o755
-	}, "sticky 1755")
+		return err == nil && fi.Mode()&(fs.ModePerm|specialBits) == 0o701
+	}, "mode 0701")
 }
 
 func TestChmodPartialOctalNotApplied(t *testing.T) {

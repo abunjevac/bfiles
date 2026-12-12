@@ -129,7 +129,7 @@ you assign is taken away from the action that had it by default.
 | `Space s` / `Space S`     | Directory size / all directory sizes   |
 | `Space f` / `Alt+F7`      | Search                                 |
 | `Space a p` / `Space a x` | Pack / extract                         |
-| `Space p`                 | Permissions: checkbox grid incl. setuid/setgid/sticky, or type octal digits; optionally recursive |
+| `Space p`                 | Permissions: checkbox grid incl. setuid/setgid/sticky, or type 3 octal digits; optionally recursive |
 | `y`                       | Copy path to the clipboard             |
 | `i` / `Space i`           | Info: type, exact size, contents, mode, owner, times, inode |
 

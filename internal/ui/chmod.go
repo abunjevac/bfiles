@@ -39,7 +39,7 @@ type chmodDialog struct {
 	row, col  int         // the row after the grid is the recursive checkbox
 	hasDirs   bool
 	recursive bool
-	typed     string // octal digits being typed; empty when not typing
+	typed     string // last octal digits typed; empty when not typing
 	onApply   func(m *Model, change modeChange, recursive bool) tea.Cmd
 }
 
@@ -244,14 +244,14 @@ func (d *chmodDialog) typingKey(key string) bool {
 	return true
 }
 
-// typeDigit collects up to four octal digits; three set the permissions, a fourth
-// (leading) digit sets setuid/setgid/sticky as well.
+// typeDigit collects octal digits; the last three set the permissions. Special
+// bits are left to the grid, so a stray digit never turns on setuid or setgid.
 func (d *chmodDialog) typeDigit(c byte) {
-	if len(d.typed) == 4 {
-		d.typed = ""
-	}
-
 	d.typed += string(c)
+
+	if len(d.typed) > 3 {
+		d.typed = d.typed[len(d.typed)-3:]
+	}
 
 	if len(d.typed) < 3 {
 		return
@@ -263,12 +263,7 @@ func (d *chmodDialog) typeDigit(c byte) {
 	}
 
 	d.full = true
-
-	if len(d.typed) == 3 {
-		d.mode = d.mode&specialBits | fromOctal(uint32(o))
-	} else {
-		d.mode = fromOctal(uint32(o))
-	}
+	d.mode = d.mode&specialBits | fromOctal(uint32(o))
 }
 
 func (d *chmodDialog) toggle() {

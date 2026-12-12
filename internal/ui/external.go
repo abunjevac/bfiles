@@ -222,7 +222,12 @@ func (m *Model) finishEdit(msg editDoneMsg) tea.Cmd {
 	sum, err := fileSum(r.local)
 
 	if err != nil || sum == r.sum {
-		_ = os.RemoveAll(r.tmpDir)
+		if err != nil {
+			// the edit may be lost: keep the temporary copy so it can be recovered by hand
+			cmds = append(cmds, m.errorToast(fmt.Errorf("edited copy not saved, kept in %s: %w", r.tmpDir, err)))
+		} else {
+			_ = os.RemoveAll(r.tmpDir)
+		}
 
 		for _, f := range r.held {
 			m.release(f)

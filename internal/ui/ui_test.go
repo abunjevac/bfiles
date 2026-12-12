@@ -633,6 +633,7 @@ func TestSwapPanelsKeepsInFlightListing(t *testing.T) {
 	require.Equal(t, filepath.Join(dir, "docs"), left.dir, "the listing follows its panel")
 	require.Equal(t, dir, h.m.panels[0].dir)
 	require.False(t, left.loading)
+	require.Same(t, left, h.m.panel(), "focus follows the panel")
 }
 
 func TestHeaderShowsListingTime(t *testing.T) {

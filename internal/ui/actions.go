@@ -90,6 +90,8 @@ func navActions() map[keymap.Action]actionFunc {
 		},
 		keymap.SwapPanels: func(m *Model) tea.Cmd {
 			m.panels[0], m.panels[1] = m.panels[1], m.panels[0]
+			// focus follows its panel, so the copy direction does not flip
+			m.active = 1 - m.active
 
 			m.syncWatches()
 

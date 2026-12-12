@@ -29,11 +29,10 @@ type preprocessor struct {
 	aliases []string
 }
 
-// file rewrites one config file; path locates relative Include directives.
-func (p *preprocessor) file(path string, data []byte, depth int) error {
-	// the block in effect, re-opened after inlined files that may start their own
-	current := "Host *"
-
+// file rewrites one config file; path locates relative Include directives and
+// current is the block in effect where the file is inlined, re-opened after
+// inlined files that may start their own block.
+func (p *preprocessor) file(path string, data []byte, depth int, current string) error {
 	for line := range strings.Lines(string(data)) {
 		kw, rest := directive(line)
 
@@ -46,7 +45,7 @@ func (p *preprocessor) file(path string, data []byte, depth int) error {
 			current = p.match(rest)
 			p.out.WriteString(current + "\n")
 		case "include":
-			if err := p.include(path, rest, depth); err != nil {
+			if err := p.include(path, rest, depth, current); err != nil {
 				return err
 			}
 
@@ -79,7 +78,7 @@ func (p *preprocessor) match(rest string) string {
 
 // include inlines the files an Include directive names. Relative paths resolve
 // against the directory of the including file (~/.ssh for the user config).
-func (p *preprocessor) include(path, rest string, depth int) error {
+func (p *preprocessor) include(path, rest string, depth int, current string) error {
 	if depth >= maxIncludeDepth {
 		return errIncludeDepth
 	}
@@ -102,7 +101,7 @@ func (p *preprocessor) include(path, rest string, depth int) error {
 				return fmt.Errorf("include %s: %w", m, err)
 			}
 
-			if err := p.file(m, data, depth+1); err != nil {
+			if err := p.file(m, data, depth+1, current); err != nil {
 				return err
 			}
 		}

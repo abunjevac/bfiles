@@ -38,7 +38,7 @@ func Load(path string) (*Config, error) {
 
 	var p preprocessor
 
-	if err = p.file(path, data, 0); err != nil {
+	if err = p.file(path, data, 0, "Host *"); err != nil {
 		return &Config{}, fmt.Errorf("read-ssh-config: %w", err)
 	}
 

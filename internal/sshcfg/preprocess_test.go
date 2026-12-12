@@ -61,6 +61,21 @@ func TestIncludedHosts(t *testing.T) {
 	require.Equal(t, 2222, cfg.Resolve("", nasAlias, 0).Port)
 }
 
+func TestNestedIncludeKeepsHostBlock(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "outer"), []byte("Include inner\nUser scoped\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "inner"), []byte("Port 2022\n"), 0o600))
+
+	cfg := loadText(t, dir, "Host nas\n  Include outer\n")
+
+	require.Equal(t, "scoped", cfg.Resolve("", nasAlias, 0).User)
+	require.Equal(t, 2022, cfg.Resolve("", nasAlias, 0).Port)
+	require.NotEqual(t, "scoped", cfg.Resolve("", "other", 0).User, "settings after a nested Include stay in the Host block")
+}
+
 func TestIncludeLoopFails(t *testing.T) {
 	t.Parallel()
 

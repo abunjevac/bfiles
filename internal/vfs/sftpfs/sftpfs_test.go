@@ -44,6 +44,14 @@ func startServer(t *testing.T) int {
 func startServerWithKeys(t *testing.T, hostKeys ...ssh.Signer) int {
 	t.Helper()
 
+	return startServerCounting(t, nil, hostKeys...)
+}
+
+// startServerCounting is startServerWithKeys that also counts forwarded (jump)
+// connections in forwards, when it is not nil.
+func startServerCounting(t *testing.T, forwards *atomic.Int32, hostKeys ...ssh.Signer) int {
+	t.Helper()
+
 	cfg := &ssh.ServerConfig{
 		PasswordCallback: func(c ssh.ConnMetadata, pass []byte) (*ssh.Permissions, error) {
 			if c.User() == "test" && string(pass) == testPassword {
@@ -71,7 +79,7 @@ func startServerWithKeys(t *testing.T, hostKeys ...ssh.Signer) int {
 				return
 			}
 
-			go serveConn(conn, cfg)
+			go serveConn(conn, cfg, forwards)
 		}
 	}()
 
@@ -81,7 +89,7 @@ func startServerWithKeys(t *testing.T, hostKeys ...ssh.Signer) int {
 	return addr.Port
 }
 
-func serveConn(conn net.Conn, cfg *ssh.ServerConfig) {
+func serveConn(conn net.Conn, cfg *ssh.ServerConfig, forwards *atomic.Int32) {
 	_, chans, reqs, err := ssh.NewServerConn(conn, cfg)
 	if err != nil {
 		return
@@ -90,6 +98,12 @@ func serveConn(conn net.Conn, cfg *ssh.ServerConfig) {
 	go ssh.DiscardRequests(reqs)
 
 	for nc := range chans {
+		if nc.ChannelType() == "direct-tcpip" {
+			go forward(nc, forwards)
+
+			continue
+		}
+
 		if nc.ChannelType() != "session" {
 			_ = nc.Reject(ssh.UnknownChannelType, "unsupported")
 
@@ -117,6 +131,52 @@ func serveConn(conn net.Conn, cfg *ssh.ServerConfig) {
 			}
 		}()
 	}
+}
+
+// forward serves a ProxyJump tunnel: a direct-tcpip channel to a local address.
+func forward(nc ssh.NewChannel, forwards *atomic.Int32) {
+	var req struct {
+		Host       string
+		Port       uint32
+		OriginHost string
+		OriginPort uint32
+	}
+
+	if err := ssh.Unmarshal(nc.ExtraData(), &req); err != nil {
+		_ = nc.Reject(ssh.ConnectionFailed, "bad request")
+
+		return
+	}
+
+	var d net.Dialer
+
+	conn, err := d.DialContext(context.Background(), "tcp", net.JoinHostPort(req.Host, strconv.Itoa(int(req.Port))))
+	if err != nil {
+		_ = nc.Reject(ssh.ConnectionFailed, err.Error())
+
+		return
+	}
+
+	ch, chReqs, err := nc.Accept()
+	if err != nil {
+		_ = conn.Close()
+
+		return
+	}
+
+	if forwards != nil {
+		forwards.Add(1)
+	}
+
+	go ssh.DiscardRequests(chReqs)
+
+	go func() {
+		_, _ = io.Copy(conn, ch)
+		_ = conn.Close()
+	}()
+
+	_, _ = io.Copy(ch, conn)
+	_ = ch.Close()
 }
 
 type prompter struct {

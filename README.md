@@ -219,7 +219,7 @@ and pick it in the theme picker. The `terminal` theme follows your terminal's pa
 
 ### SSH
 
-Hosts come from `~/.ssh/config` (`HostName`, `User`, `Port`, `IdentityFile` and a single-hop `ProxyJump`) and from
+Hosts come from `~/.ssh/config` (`HostName`, `User`, `Port`, `IdentityFile` and `ProxyJump`, including comma lists and jump hosts with their own `ProxyJump`) and from
 the connection history. `Include` is followed; `Match` blocks other than `Match all` and `Match host` are ignored. Authentication tries ssh-agent, then your keys (asking for passphrases), then
 keyboard-interactive and password prompts. Passwords are never stored. Unknown host keys are shown with their
 fingerprint and added to `~/.ssh/known_hosts` once accepted; a changed host key is refused. A connection stays open

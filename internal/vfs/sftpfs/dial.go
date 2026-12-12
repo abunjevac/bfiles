@@ -62,8 +62,28 @@ func (o Options) withDefaults() Options {
 // ErrHostKeyChanged means the server presented a key different from known_hosts.
 var ErrHostKeyChanged = errors.New("REMOTE HOST KEY CHANGED — possible man-in-the-middle attack; fix ~/.ssh/known_hosts to continue")
 
-// dialSSH connects and authenticates, through a single ProxyJump hop if configured.
+// maxJumpHops bounds a ProxyJump chain, like a guard against misconfiguration.
+const maxJumpHops = 8
+
+// dialSSH connects and authenticates, through the ProxyJump chain if configured.
 func dialSSH(ctx context.Context, t sshcfg.Target, p Prompter, o Options) (*ssh.Client, error) {
+	return dialChain(ctx, t, p, o, nil)
+}
+
+// dialChain dials t; seen holds the hosts already on the chain, to detect loops.
+func dialChain(ctx context.Context, t sshcfg.Target, p Prompter, o Options, seen []string) (*ssh.Client, error) {
+	key := t.User + "@" + t.Addr()
+
+	if slices.Contains(seen, key) {
+		return nil, fmt.Errorf("ProxyJump loop: %s", strings.Join(append(seen, key), " -> "))
+	}
+
+	if len(seen) > maxJumpHops {
+		return nil, fmt.Errorf("ProxyJump chain longer than %d hops", maxJumpHops)
+	}
+
+	seen = append(seen, key)
+
 	cfg, closeAgent, err := clientConfig(ctx, t, p, o)
 	if err != nil {
 		return nil, err
@@ -72,7 +92,7 @@ func dialSSH(ctx context.Context, t sshcfg.Target, p Prompter, o Options) (*ssh.
 	defer closeAgent()
 
 	if t.ProxyJump != "" {
-		return dialViaJump(ctx, t, cfg, p, o)
+		return dialViaJump(ctx, t, cfg, p, o, seen)
 	}
 
 	d := net.Dialer{Timeout: o.Timeout}
@@ -85,21 +105,25 @@ func dialSSH(ctx context.Context, t sshcfg.Target, p Prompter, o Options) (*ssh.
 	return handshake(ctx, conn, t.Addr(), cfg)
 }
 
-func dialViaJump(ctx context.Context, t sshcfg.Target, cfg *ssh.ClientConfig, p Prompter, o Options) (*ssh.Client, error) {
-	if strings.Contains(t.ProxyJump, ",") {
-		return nil, fmt.Errorf("ProxyJump with several hops is not supported (%s)", t.ProxyJump)
-	}
-
+// dialViaJump reaches t through the last hop of its ProxyJump list. Like OpenSSH,
+// the hops before it become that hop's ProxyJump; a single hop keeps its own
+// configured ProxyJump, so chains of bastions are followed.
+func dialViaJump(ctx context.Context, t sshcfg.Target, cfg *ssh.ClientConfig, p Prompter, o Options, seen []string) (*ssh.Client, error) {
 	jumpCfg := o.ConfigForJump
 	if jumpCfg == nil {
 		jumpCfg = &sshcfg.Config{}
 	}
 
-	user, host, port := splitJump(t.ProxyJump)
-	jt := jumpCfg.Resolve(user, host, port)
-	jt.ProxyJump = ""
+	hops := strings.Split(t.ProxyJump, ",")
 
-	jump, err := dialSSH(ctx, jt, p, o)
+	user, host, port := splitJump(strings.TrimSpace(hops[len(hops)-1]))
+	jt := jumpCfg.Resolve(user, host, port)
+
+	if len(hops) > 1 {
+		jt.ProxyJump = strings.Join(hops[:len(hops)-1], ",")
+	}
+
+	jump, err := dialChain(ctx, jt, p, o, seen)
 	if err != nil {
 		return nil, fmt.Errorf("jump host %s: %w", t.ProxyJump, err)
 	}

@@ -2,6 +2,7 @@ package location
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -165,32 +166,43 @@ func parseURL(arg string) (Spec, error) {
 	return s, nil
 }
 
-// parseSCP accepts "[user@]host:path" and "user@host".
+// parseSCP accepts "[user@]host:path" and "user@host". An IPv6 host is written in
+// brackets ("[::1]:path"), or bare when nothing follows it ("user@2001:db8::1").
 func parseSCP(arg string) (Spec, bool) {
-	hostPart, p, hasColon := strings.Cut(arg, ":")
+	user, rest, hasUser := strings.Cut(arg, "@")
+	if !hasUser || strings.ContainsAny(user, ":/[") {
+		user, rest, hasUser = "", arg, false
+	}
 
-	if !hasColon && !strings.Contains(arg, "@") {
+	host, after, ok := cutSCPHost(rest)
+	if !ok || host == "" || strings.ContainsAny(host, "/ ") || (!hasUser && after == "") {
 		return Spec{}, false
 	}
 
-	if hostPart == "" || strings.ContainsAny(hostPart, "/ ") {
-		return Spec{}, false
+	return Spec{Kind: SSH, User: user, Host: host, Path: strings.TrimPrefix(after, ":")}, true
+}
+
+// cutSCPHost splits "host[:path]" into the host and the rest, which is empty or
+// starts with ':'.
+func cutSCPHost(rest string) (string, string, bool) {
+	switch {
+	case strings.HasPrefix(rest, "["):
+		host, after, ok := strings.Cut(rest[1:], "]")
+		if !ok || (after != "" && after[0] != ':') {
+			return "", "", false
+		}
+
+		return host, after, true
+	case net.ParseIP(rest) != nil:
+		return rest, "", true
 	}
 
-	s := Spec{Kind: SSH, Path: p}
-
-	if user, host, ok := strings.Cut(hostPart, "@"); ok {
-		s.User = user
-		s.Host = host
-	} else {
-		s.Host = hostPart
+	i := strings.IndexByte(rest, ':')
+	if i < 0 {
+		i = len(rest)
 	}
 
-	if s.Host == "" {
-		return Spec{}, false
-	}
-
-	return s, true
+	return rest[:i], rest[i:], true
 }
 
 func expandHome(p string) string {

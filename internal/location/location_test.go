@@ -36,6 +36,10 @@ func TestParseArg(t *testing.T) {
 		{"pi@nas:/srv/media", location.Spec{Kind: location.SSH, User: "pi", Host: host, Path: "/srv/media"}},
 		{"nas:logs", location.Spec{Kind: location.SSH, Host: host, Path: logsPath}},
 		{"pi@nas", location.Spec{Kind: location.SSH, User: "pi", Host: host}},
+		{"[::1]:/srv", location.Spec{Kind: location.SSH, Host: "::1", Path: srvPath}},
+		{"pi@[fe80::1]:logs", location.Spec{Kind: location.SSH, User: "pi", Host: "fe80::1", Path: logsPath}},
+		{"pi@2001:db8::1", location.Spec{Kind: location.SSH, User: "pi", Host: "2001:db8::1"}},
+		{"nas:a:b", location.Spec{Kind: location.SSH, Host: host, Path: "a:b"}},
 	}
 
 	for _, tc := range tests {
@@ -51,7 +55,7 @@ func TestParseArgErrors(t *testing.T) {
 
 	cwd := t.TempDir()
 
-	for _, arg := range []string{"missing-dir", "ssh://", "ssh://h:99999/x", "./x:y"} {
+	for _, arg := range []string{"missing-dir", "ssh://", "ssh://h:99999/x", "./x:y", "[::1", "[::1]x", "pi@"} {
 		_, err := location.ParseArg(arg, cwd)
 		require.Error(t, err, arg)
 	}

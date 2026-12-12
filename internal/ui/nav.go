@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"slices"
@@ -149,7 +150,33 @@ func (m *Model) listingFailed(msg listedMsg) tea.Cmd {
 		return tea.Batch(m.errorToast(msg.err), m.navigate(i, m.local, next, "", false))
 	}
 
+	if up, ok := goneDirParent(m.panels[i], msg); ok {
+		// the shown directory (or the parent tried last) is gone: walk up to the
+		// nearest one that still exists instead of keeping a dead listing
+		cmd := m.navigate(i, msg.fs, up, path.Base(msg.dir), false)
+
+		if msg.dir == m.panels[i].dir {
+			cmd = tea.Batch(m.toast(msg.dir+" no longer exists", levelWarn), cmd)
+		}
+
+		return cmd
+	}
+
 	return m.errorToast(fmt.Errorf("%s: %w", msg.dir, unwrapPathErr(msg.err)))
+}
+
+// goneDirParent reports where to go when a failed listing shows that the panel's
+// directory, or one of its parents, no longer exists.
+func goneDirParent(p *Panel, msg listedMsg) (string, bool) {
+	if msg.fs != p.fs || msg.dir == "/" || !errors.Is(msg.err, fs.ErrNotExist) {
+		return "", false
+	}
+
+	if msg.dir != p.dir && !strings.HasPrefix(p.dir, withSlash(msg.dir)) {
+		return "", false
+	}
+
+	return path.Dir(msg.dir), true
 }
 
 // cursorPathIf returns the cursor entry's path when keep is set, so a reload can put

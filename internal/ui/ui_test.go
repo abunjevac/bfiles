@@ -745,3 +745,17 @@ func TestBackgroundReloadKeepsPendingNavigation(t *testing.T) {
 
 	require.Equal(t, req, p.reqID, "the pending request must not be replaced")
 }
+
+func TestVanishedDirMovesToNearestParent(t *testing.T) {
+	t.Parallel()
+
+	dir := fixture(t)
+	deep := filepath.Join(dir, "zeta", "deep")
+	h := newHarness(t, deep, dir)
+
+	require.Equal(t, deep, h.m.panel().dir)
+	require.NoError(t, os.RemoveAll(filepath.Join(dir, "zeta")))
+
+	h.keys("ctrl+r")
+	h.waitFor(func() bool { return h.m.panel().dir == dir }, "move to nearest parent")
+}

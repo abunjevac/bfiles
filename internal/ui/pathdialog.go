@@ -99,6 +99,11 @@ func (d *gotoDialog) refresh() tea.Cmd {
 	dirPart, _ := d.split()
 	dir := d.absDir(dirPart)
 
+	// the old directory's names must not complete in the new one meanwhile
+	if dir != d.listedDir {
+		d.listedDir, d.items = "", nil
+	}
+
 	d.filter()
 
 	if dir == d.listedDir || dir == d.pendingDir {

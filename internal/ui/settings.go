@@ -163,6 +163,10 @@ func (m *Model) settingsFields() []field {
 			key: "explorer", label: "File explorer", kind: fieldList, value: joinWords(c.Explorer), section: sectionProgs,
 			help: "{url} is a local path or an sftp:// URL",
 		},
+		{
+			key: "ide", label: "IDE", kind: fieldList, value: joinWords(c.IDE), section: sectionProgs,
+			help: "runs in the chosen directory, so . works; {cwd} is the directory",
+		},
 		{key: "ssh.history_limit", label: "History entries", kind: fieldInt, value: strconv.Itoa(c.SSH.HistoryLimit), min: 1, max: 1000, section: sectionSSH},
 		{key: "ssh.keepalive_sec", label: "Keep-alive seconds", kind: fieldInt, value: strconv.Itoa(c.SSH.KeepaliveSec), min: 0, max: 3600, section: sectionSSH},
 		{

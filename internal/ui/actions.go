@@ -149,6 +149,8 @@ func fileActions() map[keymap.Action]actionFunc {
 		keymap.Extract:  (*Model).extractDialog,
 		keymap.Terminal: (*Model).launchTerminal,
 		keymap.Explorer: (*Model).launchExplorer,
+		keymap.IDEHere:  (*Model).launchIDEHere,
+		keymap.IDESel:   (*Model).launchIDESelected,
 		keymap.Open: func(m *Model) tea.Cmd {
 			p := m.panel()
 

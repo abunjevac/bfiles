@@ -330,6 +330,43 @@ func (m *Model) launchExplorer() tea.Cmd {
 	return m.detached(argv, home, "file explorer")
 }
 
+// launchIDEHere opens the IDE in the panel's local directory.
+func (m *Model) launchIDEHere() tea.Cmd {
+	p := m.panel()
+
+	ld, ok := localDirOf(p.fs, panelDir(p))
+	if !ok {
+		return m.toast("no local directory to open an IDE in", levelWarn)
+	}
+
+	return m.launchIDE(ld)
+}
+
+// launchIDESelected opens the IDE in the local directory under the cursor; on a
+// file, "..", or a directory with no local path it falls back to the panel dir.
+func (m *Model) launchIDESelected() tea.Cmd {
+	p := m.panel()
+
+	if e, ok := p.current(); ok && e.IsDir && !isParent(e) {
+		if ld, ok := localPathOf(p.fs, e.Path); ok {
+			return m.launchIDE(ld)
+		}
+	}
+
+	return m.launchIDEHere()
+}
+
+// launchIDE runs the IDE command with dir as its working directory, so "." works.
+func (m *Model) launchIDE(dir string) tea.Cmd {
+	if len(m.cfg.IDE) == 0 {
+		return m.toast("ide is not configured", levelWarn)
+	}
+
+	argv := launch.Expand(m.cfg.IDE, launch.Vars{Values: map[string]string{phCwd: dir}})
+
+	return m.detached(argv, dir, "ide")
+}
+
 func (m *Model) detached(argv []string, dir, what string) tea.Cmd {
 	if err := launch.Detached(argv, dir); err != nil {
 		return m.errorToast(fmt.Errorf("%s: %w", what, err))

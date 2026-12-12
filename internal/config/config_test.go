@@ -43,11 +43,12 @@ func TestDefaultTOMLMatchesParseDefaults(t *testing.T) {
 func TestParseExplicitValuesWin(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Parse("confirm_delete = false\nterminal = []\n[panels]\nspecial_dirs = []\n[preview]\nrule = []\n")
+	cfg, err := config.Parse("confirm_delete = false\nterminal = []\nide = []\n[panels]\nspecial_dirs = []\n[preview]\nrule = []\n")
 	require.NoError(t, err)
 
 	require.False(t, cfg.ConfirmDelete)
 	require.Empty(t, cfg.Terminal)
+	require.Empty(t, cfg.IDE)
 	require.Empty(t, cfg.Panels.SpecialDirs)
 	require.Empty(t, cfg.Preview.Rules)
 }

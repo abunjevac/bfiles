@@ -30,6 +30,7 @@ and a which-key popup. Powered by Go and Bubble Tea.
 - **Themes** — 11 builtin themes, applied live from a picker that previews as you move
 - **Settings** — an in-app editor that keeps the comments in `config.toml`, or your own editor with live reload
 - **Terminal and file explorer** — open either in the current directory, also for SSH panels
+- **IDE** — open a configurable IDE in the current directory or the directory under the cursor
 - **Nerd Font icons** — with a plain unicode fallback
 
 ---
@@ -142,6 +143,7 @@ you assign is taken away from the action that had it by default.
 | `Ctrl+K`                  | SSH connect                               |
 | `Ctrl+W`                  | Close the SSH connection, archive or search (back to the local dir) |
 | `Ctrl+T` / `Ctrl+E`       | Terminal / file explorer here             |
+| `Space w` / `Space W`     | IDE in the current dir / in the dir under the cursor |
 | `F2` / `Space q`          | Job queue                                 |
 | `Space , t`               | Theme picker                              |
 | `F9` / `Space , c`        | Settings                                  |
@@ -179,6 +181,7 @@ opener = ["xdg-open", "{file}"]
 terminal = ["bterm", "-w", "{cwd}"]
 terminal_exec = ["bterm", "-w", "{cwd}", "-e", "{cmd}"]  # used for SSH panels
 explorer = ["dolphin", "{url}"]              # {url} may be sftp://user@host:port/path
+ide = ["zed", "."]                           # runs in the chosen dir; {cwd} is that dir
 confirm_delete = true
 use_trash = false
 parallel_jobs = 1

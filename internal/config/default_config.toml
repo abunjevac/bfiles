@@ -21,6 +21,10 @@ terminal_exec = ["bterm", "-w", "{cwd}", "-e", "{cmd}"]
 # File explorer launched at the current location. {url} is a local path or sftp:// URL.
 explorer = ["dolphin", "{url}"]
 
+# IDE launched in a directory (current or under the cursor). It runs in that
+# directory, so "." works; {cwd} is the directory as an absolute path.
+ide = ["zed", "."]
+
 # Ask before deleting.
 confirm_delete = true
 

@@ -70,6 +70,8 @@ connect = ["ctrl+k", "space g s"]
 disconnect = ["ctrl+w", "space g d"]
 terminal = ["ctrl+t", "space t"]
 explorer = ["ctrl+e", "space x"]
+ide_here = ["space w"]
+ide_selected = ["space W"]
 
 # app
 queue = ["space q", "f2"]

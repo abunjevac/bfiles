@@ -58,6 +58,7 @@ type Config struct {
 	Terminal      []string          `toml:"terminal"`
 	TerminalExec  []string          `toml:"terminal_exec"`
 	Explorer      []string          `toml:"explorer"`
+	IDE           []string          `toml:"ide"`
 	ConfirmDelete bool              `toml:"confirm_delete"`
 	UseTrash      bool              `toml:"use_trash"`
 	ParallelJobs  int               `toml:"parallel_jobs"`
@@ -140,6 +141,7 @@ func applyDefaults(cfg *Config, meta toml.MetaData) {
 	defaultList(meta, &cfg.Terminal, []string{"bterm", "-w", "{cwd}"}, "terminal")
 	defaultList(meta, &cfg.TerminalExec, []string{"bterm", "-w", "{cwd}", "-e", "{cmd}"}, "terminal_exec")
 	defaultList(meta, &cfg.Explorer, []string{"dolphin", "{url}"}, "explorer")
+	defaultList(meta, &cfg.IDE, []string{"zed", "."}, "ide")
 	defaultList(meta, &cfg.Panels.SpecialDirs, defaultSpecialDirs(), "panels", "special_dirs")
 
 	if !meta.IsDefined("confirm_delete") {
@@ -223,6 +225,7 @@ func (c *Config) Clone() *Config {
 	out.Terminal = slices.Clone(c.Terminal)
 	out.TerminalExec = slices.Clone(c.TerminalExec)
 	out.Explorer = slices.Clone(c.Explorer)
+	out.IDE = slices.Clone(c.IDE)
 	out.Panels.SpecialDirs = slices.Clone(c.Panels.SpecialDirs)
 	out.Bookmarks = make(map[string]string, len(c.Bookmarks))
 

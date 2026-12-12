@@ -86,6 +86,8 @@ const (
 	Disconnect Action = "disconnect"
 	Terminal   Action = "terminal"
 	Explorer   Action = "explorer"
+	IDEHere    Action = "ide_here"
+	IDESel     Action = "ide_selected"
 
 	Queue      Action = "queue"
 	Help       Action = "help"
@@ -166,6 +168,8 @@ var infos = []Info{
 	{Disconnect, CatRemote, "close ssh / archive / search"},
 	{Terminal, CatRemote, "terminal here"},
 	{Explorer, CatRemote, "file explorer here"},
+	{IDEHere, CatRemote, "IDE here"},
+	{IDESel, CatRemote, "IDE in selected dir"},
 
 	{Queue, CatApp, "job queue"},
 	{Help, CatApp, "help"},

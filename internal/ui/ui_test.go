@@ -712,3 +712,21 @@ func TestGotoUserDirShortcuts(t *testing.T) {
 		h.keys("esc")
 	}
 }
+
+func TestCursorKeepsRowWhenEntryVanishes(t *testing.T) {
+	t.Parallel()
+
+	dir := fixture(t)
+	h := newHarness(t, dir, dir)
+
+	h.m.panel().selectName("zeta")
+
+	row := h.m.panel().cursor
+
+	require.NotZero(t, row)
+	require.NoError(t, os.RemoveAll(filepath.Join(dir, "zeta")))
+	h.keys("ctrl+r")
+	h.waitFor(func() bool { return h.cursorName() != "zeta" }, "reload")
+
+	require.Equal(t, row, h.m.panel().cursor, "cursor stays on the same row")
+}

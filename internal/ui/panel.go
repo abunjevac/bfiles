@@ -234,9 +234,15 @@ func (p *Panel) rebuildSelect(keepPath string, sizes func(vfs.Entry) (int64, boo
 
 	p.view = view
 	p.pruneSelection()
+
+	prev := p.cursor
 	p.cursor = 0
 
 	if keepPath != "" {
+		// a kept entry that is gone (deleted, moved away) leaves the cursor on the
+		// same row, so the user keeps their place in the list
+		p.cursor = prev
+
 		if i := slices.IndexFunc(view, func(e vfs.Entry) bool { return e.Path == keepPath }); i >= 0 {
 			p.cursor = i
 		}

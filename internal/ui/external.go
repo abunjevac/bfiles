@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -319,18 +320,18 @@ func (m *Model) launchExplorer() tea.Cmd {
 	dir := panelDir(p)
 	home, _ := os.UserHomeDir()
 
-	var url string
+	var target string
 
 	if s, ok := p.fs.(*sftpfs.FS); ok {
 		t := s.Target()
-		url = "sftp://" + t.User + "@" + net.JoinHostPort(t.Host, strconv.Itoa(t.Port)) + dir
+		target = sftpURL(t.User, t.Host, t.Port, dir)
 	} else if ld, ok := localDirOf(p.fs, dir); ok {
-		url = ld
+		target = ld
 	} else {
 		return m.toast("this location cannot be opened in a file explorer", levelWarn)
 	}
 
-	argv := launch.Expand(m.cfg.Explorer, launch.Vars{Values: map[string]string{phURL: url, phCwd: url}})
+	argv := launch.Expand(m.cfg.Explorer, launch.Vars{Values: map[string]string{phURL: target, phCwd: target}})
 
 	return m.detached(argv, home, "file explorer")
 }
@@ -370,6 +371,14 @@ func (m *Model) launchIDE(dir string) tea.Cmd {
 	argv := launch.Expand(m.cfg.IDE, launch.Vars{Values: map[string]string{phCwd: dir}})
 
 	return m.detached(argv, dir, "ide")
+}
+
+// sftpURL builds an sftp:// URL with the path escaped, so names with "#", "?" or
+// "%" reach the file explorer intact.
+func sftpURL(user, host string, port int, dir string) string {
+	u := url.URL{Scheme: "sftp", User: url.User(user), Host: net.JoinHostPort(host, strconv.Itoa(port)), Path: dir}
+
+	return u.String()
 }
 
 func (m *Model) detached(argv []string, dir, what string) tea.Cmd {

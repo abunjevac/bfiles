@@ -23,3 +23,10 @@ func TestFinishEditKeepsUnreadableCopy(t *testing.T) {
 	require.Len(t, h.m.toasts, 1)
 	require.Contains(t, h.m.toasts[0].text, "edited copy not saved")
 }
+
+func TestSFTPURLEscapesPath(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t, "sftp://bob@example.com:2222/data/a%23b%3F%25c", sftpURL("bob", "example.com", 2222, "/data/a#b?%c"))
+	require.Equal(t, "sftp://bob@[::1]:22/srv", sftpURL("bob", "::1", 22, "/srv"))
+}

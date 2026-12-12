@@ -2,6 +2,7 @@ package sshcfg
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -72,9 +73,9 @@ type Target struct {
 	ProxyJump     string
 }
 
-// Addr returns "host:port".
+// Addr returns "host:port", with an IPv6 host in brackets.
 func (t Target) Addr() string {
-	return t.Host + ":" + strconv.Itoa(t.Port)
+	return net.JoinHostPort(t.Host, strconv.Itoa(t.Port))
 }
 
 // Key identifies the destination independent of how it was named.

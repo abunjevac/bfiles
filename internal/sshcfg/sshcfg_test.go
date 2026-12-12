@@ -107,3 +107,10 @@ func TestMerge(t *testing.T) {
 	require.Equal(t, []string{bobTmp, piAtNas, bobOther, webAlias}, texts)
 	require.True(t, got[1].Alias)
 }
+
+func TestAddrBracketsIPv6(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t, "[2001:db8::1]:22", sshcfg.Target{Host: "2001:db8::1", Port: 22}.Addr())
+	require.Equal(t, "10.0.0.5:2222", sshcfg.Target{Host: "10.0.0.5", Port: 2222}.Addr())
+}

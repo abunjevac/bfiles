@@ -211,7 +211,8 @@ func (a *FS) write(ctx context.Context, out io.Writer) error {
 	close(jobs)
 	<-done
 
-	if err != nil {
+	// errStopped only says the writer quit; its own error tells why
+	if err != nil && (werr == nil || !errors.Is(err, errStopped)) {
 		return err
 	}
 

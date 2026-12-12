@@ -265,3 +265,35 @@ func TestNonLocalOuter(t *testing.T) {
 	require.Equal(t, "zulu", readFile(t, a, "/z.txt"))
 	require.Equal(t, "alpha", readFile(t, a, "/a.txt"))
 }
+
+var errWriter = errors.New("disk full")
+
+// failingWriter stops as soon as it starts, like a writer that hit a full disk.
+type failingWriter struct{}
+
+func (failingWriter) Archive(context.Context, io.Writer, []archives.FileInfo) error {
+	return errWriter
+}
+
+func (failingWriter) ArchiveAsync(context.Context, io.Writer, <-chan archives.ArchiveAsyncJob) error {
+	return errWriter
+}
+
+func TestCommitReportsWriterError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	zip := filepath.Join(t.TempDir(), "t.zip")
+
+	makeArchive(t, zip)
+
+	a, err := archive.Open(ctx, local.New(), zip)
+	require.NoError(t, err)
+
+	t.Cleanup(func() { _ = a.Close() })
+
+	archive.SetWriter(a, failingWriter{})
+	require.NoError(t, a.Remove(ctx, "/a.txt"))
+
+	require.ErrorIs(t, a.Commit(ctx), errWriter)
+}

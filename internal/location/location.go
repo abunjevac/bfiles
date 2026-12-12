@@ -136,7 +136,8 @@ func localSpec(p string, isDir bool) Spec {
 }
 
 func parseURL(arg string) (Spec, error) {
-	u, err := url.Parse(arg)
+	// a typed path may contain '#' and '?'; they are file name characters here
+	u, err := url.Parse(strings.NewReplacer("#", "%23", "?", "%3F").Replace(arg))
 	if err != nil {
 		return Spec{}, fmt.Errorf("location %q: %w", arg, err)
 	}

@@ -33,6 +33,7 @@ func TestParseArg(t *testing.T) {
 		{"notes.txt", location.Spec{Kind: location.Local, Path: cwd, Select: "notes.txt"}},
 		{"ssh://pi@nas:2222/srv", location.Spec{Kind: location.SSH, User: "pi", Host: host, Port: 2222, Path: srvPath}},
 		{"sftp://nas", location.Spec{Kind: location.SSH, Host: host}},
+		{"ssh://nas/dir#1?x", location.Spec{Kind: location.SSH, Host: host, Path: "/dir#1?x"}},
 		{"pi@nas:/srv/media", location.Spec{Kind: location.SSH, User: "pi", Host: host, Path: "/srv/media"}},
 		{"nas:logs", location.Spec{Kind: location.SSH, Host: host, Path: logsPath}},
 		{"pi@nas", location.Spec{Kind: location.SSH, User: "pi", Host: host}},
